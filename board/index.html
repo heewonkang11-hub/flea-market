@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>솔직 담백 소통 한 스푼</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#333;background:#c8a97e radial-gradient(#b8996e 1px,transparent 1px) 0 0/14px 14px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:12px 20px;background:#5d4037;color:#fff}
+h1{margin:0;font-size:20px}
+button{cursor:pointer;border:0;border-radius:6px;padding:8px 12px;font:inherit;background:#fff;color:#333}
+button.primary{background:#ff7043;color:#fff}
+button.danger{background:#e53935;color:#fff}
+input,textarea,select{font:inherit;padding:8px;border:1px solid #bbb;border-radius:6px;width:100%}
+form#post{display:grid;grid-template-columns:130px 1fr 160px auto;gap:8px;align-items:start;background:#fffbe6;padding:12px;border-radius:8px;box-shadow:0 2px 6px #0003}
+form#post textarea{grid-row:span 1;height:42px;resize:vertical}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.legend button{box-shadow:0 1px 3px #0003;font-size:14px}
+.legend button.off{opacity:.35}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px;padding:8px}
+.note{min-height:180px;padding:14px;border-radius:2px;box-shadow:3px 5px 10px #0004;cursor:pointer;position:relative;transition:transform .15s;display:flex;flex-direction:column;justify-content:space-between}
+.note:hover{transform:scale(1.05) rotate(0)!important;z-index:2}
+.note::before{content:"";position:absolute;top:-8px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#e53935;box-shadow:0 2px 3px #0005}
+.tag{font-size:12px;font-weight:700;opacity:.7}
+.body{white-space:pre-wrap;word-break:break-word;margin:8px 0;font-size:15px;line-height:1.45}
+.meta{font-size:11px;opacity:.65}
+dialog{border:0;border-radius:10px;padding:18px;width:min(420px,92vw);box-shadow:0 8px 30px #0006}
+dialog::backdrop{background:#0006}
+dialog form{display:grid;gap:8px}
+.row{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.hide{display:none}
+.ex{display:flex;gap:10px;align-items:center;margin:8px 0;padding:9px 12px;border:2px dashed #0006;border-radius:4px;background:var(--c,#fff176)}
+.ex i{font-style:normal;font-size:11px;font-weight:700;padding:2px 6px;border-radius:3px;background:#0007;color:#fff;flex:none}
+.warn{margin:8px 0 4px;padding:8px 12px;border-radius:4px;background:#ffebee;color:#b71c1c;font-size:13px;line-height:1.5}
+.guideBtn{margin-top:10px;width:100%;background:#fffbe6;box-shadow:0 2px 6px #0003;text-align:left;font-weight:700}
+#dlgGuide{width:min(640px,94vw);max-height:85vh;overflow:auto}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.exgrid .ex{margin:0}
+.ex.cur{outline:3px solid #5d4037;outline-offset:1px}
+#board{grid-template-columns:repeat(auto-fill,230px);justify-content:start;align-content:start;gap:28px;padding:30px 20px 200px}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:30px 16px 16px;background:linear-gradient(transparent,#c8a97ef2 45%);pointer-events:none}
+#dock>*{pointer-events:auto}
+.dockTop{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;width:fit-content;max-width:100%;margin:0 auto 10px}
+.dockTop .legend{margin:0;justify-content:center}
+.guideBtn{margin:0;width:auto;text-align:center;font-size:14px;white-space:nowrap;background:#fffbe6;box-shadow:0 1px 3px #0003}
+form#post{max-width:1070px;margin:0 auto;border-radius:14px;box-shadow:0 4px 18px #0005}
+@media(max-width:700px){
+  #board{padding-bottom:260px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  form#post{grid-template-columns:1fr 1fr auto}
+  form#post textarea{grid-column:1/-1;order:-1}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>📌 솔직 담백 소통 한 스푼</h1>
+  <div class="row">
+    <button id="btnExport" class="hide">엑셀 다운로드</button>
+    <button id="btnLogout" class="hide">로그아웃</button>
+    <button id="btnLogin">관리자</button>
+  </div>
+</header>
+
+<div id="board"></div>
+
+<div id="dock">
+  <div class="dockTop">
+    <button type="button" id="btnGuide" class="guideBtn">💡 작성 가이드</button>
+    <div class="legend" id="legend"></div>
+  </div>
+  <form id="post">
+    <select id="topic"></select>
+    <textarea id="content" maxlength="300" placeholder="질문을 남겨보세요 (300자 이내)" required></textarea>
+    <input id="pw" type="password" minlength="4" placeholder="임시 비밀번호 (수정/삭제용)" required>
+    <button class="primary">붙이기</button>
+  </form>
+</div>
+
+<dialog id="dlgGuide">
+  <h2 style="margin:0 0 4px;font-size:18px">💡 작성 가이드</h2>
+  <div class="meta" style="margin-bottom:10px">주제별로 이런 질문을 남겨보세요. (현재 선택한 주제는 진하게 표시돼요)</div>
+  <div id="gList" class="exgrid"></div>
+  <div class="warn">⚠️ <b>업무용 차량을 더 지원해주세요, 최신형 노트북으로 교체해주세요</b> 등의 단순 요구성 질문은 지양 바랍니다.</div>
+  <div class="row" style="margin-top:12px"><button type="button" id="btnGuideClose" class="primary">확인했어요</button></div>
+</dialog>
+
+<dialog id="dlgNote">
+  <form method="dialog" id="noteForm">
+    <div id="noteInfo" class="meta"></div>
+    <textarea id="editContent" rows="5" maxlength="300"></textarea>
+    <input id="editPw" type="password" placeholder="임시 비밀번호">
+    <div class="row">
+      <button type="button" id="btnSave" class="primary">수정</button>
+      <button type="button" id="btnDel" class="danger">삭제</button>
+      <button value="cancel">닫기</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgLogin">
+  <form method="dialog" id="loginForm">
+    <input id="admId" placeholder="관리자 아이디" autocomplete="username">
+    <input id="admPw" type="password" placeholder="비밀번호" autocomplete="current-password">
+    <div class="row"><button type="button" id="btnDoLogin" class="primary">로그인</button><button value="cancel">닫기</button></div>
+  </form>
+</dialog>
+
+<script>
+const COLORS = {경영전략:'#81d4fa',사업성과:'#a5d6a7',조직문화:'#f48fb1','보상·복지':'#ffcc80','미래·혁신':'#ce93d8',직원소통:'#fff176',경영철학:'#b0bec5',자유질문:'#ffab91'};
+const $ = s => document.querySelector(s);
+let S = {admin:false, topics:[], posts:[]}, hidden = new Set(), cur = null;
+
+async function api(url, method='GET', body){
+  const r = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: body && JSON.stringify(body)});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error || '오류가 발생했습니다');
+  return d;
+}
+// 주제별 예시 질문 (직접 수정하세요. '임시'로 표시된 것은 예시 문구 초안입니다)
+const EXAMPLES = {
+  경영전략: ['향후 5년간 회사의 목표는 무엇인가요?'],
+  사업성과: ['올해 사업 목표 대비 현재 성과는 어느 정도인가요?'], // 임시
+  조직문화: ['회사가 생각하는 이상적인 조직문화는 무엇인가요?'],
+  '보상·복지': ['성과에 따른 보상은 어떤 기준으로 결정되나요?'], // 임시
+  '미래·혁신': ['AI 등 새로운 기술을 업무에 어떻게 도입할 계획인가요?'], // 임시
+  직원소통: ['경영진과 직원이 직접 소통할 수 있는 기회를 늘릴 계획이 있나요?'], // 임시
+  경영철학: ['경영진이 생각하는 좋은 리더의 모습은 무엇인가요?'],
+  자유질문: ['회사 생활을 하며 궁금했던 점을 자유롭게 남겨주세요.'] // 임시
+};
+function openGuide(){
+  const cur = $('#topic').value;
+  const topics = S.topics.length ? S.topics : Object.keys(EXAMPLES);
+  const box = $('#gList'); box.innerHTML = '';
+  topics.forEach(t => (EXAMPLES[t] || []).forEach(q => {
+    const d = document.createElement('div'); d.className = 'ex' + (t === cur ? ' cur' : '');
+    d.style.setProperty('--c', COLORS[t] || '#fff176');
+    const i = document.createElement('i'); i.textContent = t;
+    const s = document.createElement('span'); s.textContent = q;
+    d.append(i, s); box.append(d);
+  }));
+  $('#dlgGuide').showModal();
+}
+$('#btnGuide').onclick = openGuide;
+$('#btnGuideClose').onclick = () => $('#dlgGuide').close();
+
+const run = fn => async (...a) => { try { await fn(...a); } catch(e){ alert(e.message); } };
+
+async function load(){
+  S = await api('/api/posts');
+  const prev = $('#topic').value;
+  $('#topic').innerHTML = S.topics.map(t=>`<option>${t}</option>`).join('');
+  if (prev && S.topics.includes(prev)) $('#topic').value = prev;
+  $('#legend').innerHTML = '';
+  S.topics.forEach(t=>{
+    const b = document.createElement('button');
+    b.textContent = t; b.style.background = COLORS[t];
+    b.className = hidden.has(t) ? 'off' : '';
+    b.onclick = () => { hidden.has(t) ? hidden.delete(t) : hidden.add(t); load(); };
+    $('#legend').append(b);
+  });
+  $('#btnExport').classList.toggle('hide', !S.admin);
+  $('#btnLogout').classList.toggle('hide', !S.admin);
+  $('#btnLogin').classList.toggle('hide', S.admin);
+  const board = $('#board'); board.innerHTML = '';
+  S.posts.filter(p=>!hidden.has(p.topic)).forEach(p=>{
+    const n = document.createElement('div');
+    n.className = 'note';
+    n.style.background = COLORS[p.topic] || '#fff176';
+    n.style.transform = `rotate(${(p.id*37)%7-3}deg)`;
+    n.innerHTML = '<div><span class="tag"></span><div class="body"></div></div><div class="meta"></div>';
+    n.querySelector('.tag').textContent = '#' + p.topic;
+    n.querySelector('.body').textContent = p.content;
+    n.querySelector('.meta').textContent = p.created_at.slice(0,16) + (p.updated_at ? ' (수정됨)' : '') + (S.admin ? ` · IP ${p.ip}` : '');
+    n.onclick = () => openNote(p);
+    board.append(n);
+  });
+}
+
+function openNote(p){
+  cur = p;
+  $('#noteInfo').textContent = `#${p.topic} · ${p.created_at.slice(0,16)}` + (S.admin ? ` · IP ${p.ip}` : '');
+  $('#editContent').value = p.content;
+  $('#editPw').value = '';
+  $('#editPw').classList.toggle('hide', S.admin);
+  $('#dlgNote').showModal();
+}
+
+$('#post').onsubmit = run(async e => {
+  e.preventDefault();
+  await api('/api/posts','POST',{topic:$('#topic').value, content:$('#content').value, password:$('#pw').value});
+  $('#content').value = ''; $('#pw').value = '';
+  await load();
+});
+$('#btnSave').onclick = run(async () => {
+  await api('/api/posts/'+cur.id,'PUT',{content:$('#editContent').value, password:$('#editPw').value});
+  $('#dlgNote').close(); await load();
+});
+$('#btnDel').onclick = run(async () => {
+  if(!confirm('정말 삭제할까요?')) return;
+  await api('/api/posts/'+cur.id,'DELETE',{password:$('#editPw').value});
+  $('#dlgNote').close(); await load();
+});
+$('#btnLogin').onclick = () => $('#dlgLogin').showModal();
+$('#btnDoLogin').onclick = run(async () => {
+  await api('/api/admin/login','POST',{id:$('#admId').value, password:$('#admPw').value});
+  $('#admPw').value = ''; $('#dlgLogin').close(); await load();
+});
+$('#btnLogout').onclick = run(async () => { await api('/api/admin/logout','POST'); await load(); });
+$('#btnExport').onclick = () => location.href = '/api/admin/export';
+
+load().then(() => {
+  // 처음 접속했을 때 한 번만 가이드 팝업을 자동으로 띄움 (원치 않으면 이 블록을 지우세요)
+  try { if (!sessionStorage.getItem('guideSeen')) { sessionStorage.setItem('guideSeen', '1'); openGuide(); } } catch (e) {}
+}).catch(() => {
+  $('#board').innerHTML = '<div style="grid-column:1/-1;background:#fff;padding:16px;border-radius:8px;line-height:1.6">⚠️ 서버에 연결할 수 없습니다.<br>터미널에서 <b>npm start</b> 로 서버를 실행한 뒤 <b>http://localhost:3000</b> 으로 접속하세요.<br>(index.html 파일을 직접 열거나 GitHub Pages로는 동작하지 않습니다.)</div>';
+});
+</script>
+</body>
+</html>
