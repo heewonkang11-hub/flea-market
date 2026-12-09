@@ -12,7 +12,8 @@ h1{margin:0;font-size:20px}
 button{cursor:pointer;border:0;border-radius:6px;padding:8px 12px;font:inherit;background:#fff;color:#333}
 button.primary{background:#ff7043;color:#fff}
 button.danger{background:#e53935;color:#fff}
-input,textarea,select{font:inherit;padding:8px;border:1px solid #bbb;border-radius:6px;width:100%}
+button:disabled{opacity:.5}
+input,textarea,select{font:inherit;font-size:16px;padding:8px;border:1px solid #bbb;border-radius:6px;width:100%}
 form#post{display:grid;grid-template-columns:130px 1fr 160px auto;gap:8px;align-items:start;background:#fffbe6;padding:12px;border-radius:8px;box-shadow:0 2px 6px #0003}
 form#post textarea{grid-row:span 1;height:42px;resize:vertical}
 .legend{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
@@ -38,17 +39,20 @@ dialog form{display:grid;gap:8px}
 .exgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
 .exgrid .ex{margin:0}
 .ex.cur{outline:3px solid #5d4037;outline-offset:1px}
-#board{grid-template-columns:repeat(auto-fill,230px);justify-content:start;align-content:start;gap:28px;padding:30px 20px 200px}
-#dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:30px 16px 16px;background:linear-gradient(transparent,#c8a97ef2 45%);pointer-events:none}
+#board{grid-template-columns:repeat(auto-fill,230px);justify-content:start;align-content:start;gap:28px;padding:30px 20px 230px}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:30px 16px 12px;background:linear-gradient(transparent,#c8a97ef2 45%);pointer-events:none}
 #dock>*{pointer-events:auto}
 .dockTop{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;width:fit-content;max-width:100%;margin:0 auto 10px}
 .dockTop .legend{margin:0;justify-content:center}
 .guideBtn{margin:0;width:auto;text-align:center;font-size:14px;white-space:nowrap;background:#fffbe6;box-shadow:0 1px 3px #0003}
 form#post{max-width:1070px;margin:0 auto;border-radius:14px;box-shadow:0 4px 18px #0005}
+.notice{max-width:1070px;margin:6px auto 0;text-align:center;font-size:12px;line-height:1.5;color:#3e2723}
+.err{grid-column:1/-1;background:#fff;padding:16px;border-radius:8px;line-height:1.6}
 @media(max-width:700px){
-  #board{padding-bottom:260px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  #board{padding-bottom:310px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   form#post{grid-template-columns:1fr 1fr auto}
   form#post textarea{grid-column:1/-1;order:-1}
+  .notice{font-size:11px}
 }
 </style>
 </head>
@@ -72,9 +76,10 @@ form#post{max-width:1070px;margin:0 auto;border-radius:14px;box-shadow:0 4px 18p
   <form id="post">
     <select id="topic"></select>
     <textarea id="content" maxlength="300" placeholder="질문을 남겨보세요 (300자 이내)" required></textarea>
-    <input id="pw" type="password" minlength="4" placeholder="임시 비밀번호 (수정/삭제용)" required>
-    <button class="primary">붙이기</button>
+    <input id="pw" type="password" minlength="4" placeholder="임시 비밀번호 (수정/삭제용)" autocomplete="new-password" required>
+    <button class="primary" id="btnPost">붙이기</button>
   </form>
+  <div class="notice">🔒 이름·IP를 저장하지 않는 익명 게시판이에요. &nbsp;⚠️ <b>임시 비밀번호를 분실하면 내 글을 수정·삭제하기 어려워요.</b> 꼭 메모해 두세요.</div>
 </div>
 
 <dialog id="dlgGuide">
@@ -89,7 +94,7 @@ form#post{max-width:1070px;margin:0 auto;border-radius:14px;box-shadow:0 4px 18p
   <form method="dialog" id="noteForm">
     <div id="noteInfo" class="meta"></div>
     <textarea id="editContent" rows="5" maxlength="300"></textarea>
-    <input id="editPw" type="password" placeholder="임시 비밀번호">
+    <input id="editPw" type="password" placeholder="임시 비밀번호" autocomplete="off">
     <div class="row">
       <button type="button" id="btnSave" class="primary">수정</button>
       <button type="button" id="btnDel" class="danger">삭제</button>
@@ -100,121 +105,124 @@ form#post{max-width:1070px;margin:0 auto;border-radius:14px;box-shadow:0 4px 18p
 
 <dialog id="dlgLogin">
   <form method="dialog" id="loginForm">
-    <input id="admId" placeholder="관리자 아이디" autocomplete="username">
+    <input id="admId" type="email" placeholder="관리자 이메일" autocomplete="username">
     <input id="admPw" type="password" placeholder="비밀번호" autocomplete="current-password">
     <div class="row"><button type="button" id="btnDoLogin" class="primary">로그인</button><button value="cancel">닫기</button></div>
   </form>
 </dialog>
 
 <script>
-const COLORS = {경영전략:'#81d4fa',사업성과:'#a5d6a7',조직문화:'#f48fb1','보상·복지':'#ffcc80','미래·혁신':'#ce93d8',직원소통:'#fff176',경영철학:'#b0bec5',자유질문:'#ffab91'};
-const $ = s => document.querySelector(s);
-let S = {admin:false, topics:[], posts:[]}, hidden = new Set(), cur = null;
+/* ★ 플리마켓과 같은 Supabase 프로젝트 값 (공개용 anon 키) */
+const SB_URL="https://dbjdgjpmbzfrlobwxskx.supabase.co", ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRiamRnanBtYnpmcmxvYnd4c2t4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2NzM1OTMsImV4cCI6MjExMTI0OTU5M30.1BOR1OMHAgYwDO2YdcrhN-9xFcua7jCKwcm6Mvttg_o";
+const FN=SB_URL+"/functions/v1/board";
+const COLORS={경영전략:'#81d4fa',사업성과:'#a5d6a7',조직문화:'#f48fb1','보상·복지':'#ffcc80','미래·혁신':'#ce93d8',직원소통:'#fff176',경영철학:'#b0bec5',자유질문:'#ffab91'};
+const TOPICS=Object.keys(COLORS);
+const $=s=>document.querySelector(s);
+const H=()=>({apikey:ANON,Authorization:'Bearer '+ANON});
+const fmt=s=>new Date(s).toLocaleString('sv-SE').slice(0,16);
+let posts=[],hidden=new Set(),cur=null,adminToken=null,lastSig='';
 
-async function api(url, method='GET', body){
-  const r = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: body && JSON.stringify(body)});
-  const d = await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(d.error || '오류가 발생했습니다');
-  return d;
-}
+function tokenOk(t){try{const p=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return p.exp*1000>Date.now()&&p.app_metadata&&p.app_metadata.role==='admin'}catch(e){return false}}
+try{const t=sessionStorage.getItem('pb_admin');if(t&&tokenOk(t))adminToken=t;else sessionStorage.removeItem('pb_admin')}catch(e){}
+function dropAdmin(){adminToken=null;try{sessionStorage.removeItem('pb_admin')}catch(e){}render()}
+
+async function call(action,body){
+  const r=await fetch(FN,{method:'POST',headers:{...H(),'Content-Type':'application/json',...(adminToken?{'x-admin-token':adminToken}:{})},body:JSON.stringify({action,...body})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status===401&&adminToken)dropAdmin();throw new Error(d.error||'오류가 발생했습니다')}
+  return d}
+const run=fn=>async(...a)=>{try{await fn(...a)}catch(e){alert(e.message)}};
+
 // 주제별 예시 질문 (직접 수정하세요. '임시'로 표시된 것은 예시 문구 초안입니다)
-const EXAMPLES = {
-  경영전략: ['향후 5년간 회사의 목표는 무엇인가요?'],
-  사업성과: ['올해 사업 목표 대비 현재 성과는 어느 정도인가요?'], // 임시
-  조직문화: ['회사가 생각하는 이상적인 조직문화는 무엇인가요?'],
-  '보상·복지': ['성과에 따른 보상은 어떤 기준으로 결정되나요?'], // 임시
-  '미래·혁신': ['AI 등 새로운 기술을 업무에 어떻게 도입할 계획인가요?'], // 임시
-  직원소통: ['경영진과 직원이 직접 소통할 수 있는 기회를 늘릴 계획이 있나요?'], // 임시
-  경영철학: ['경영진이 생각하는 좋은 리더의 모습은 무엇인가요?'],
-  자유질문: ['회사 생활을 하며 궁금했던 점을 자유롭게 남겨주세요.'] // 임시
+const EXAMPLES={
+  경영전략:['향후 5년간 회사의 목표는 무엇인가요?'],
+  사업성과:['올해 사업 목표 대비 현재 성과는 어느 정도인가요?'], // 임시
+  조직문화:['회사가 생각하는 이상적인 조직문화는 무엇인가요?'],
+  '보상·복지':['성과에 따른 보상은 어떤 기준으로 결정되나요?'], // 임시
+  '미래·혁신':['AI 등 새로운 기술을 업무에 어떻게 도입할 계획인가요?'], // 임시
+  직원소통:['경영진과 직원이 직접 소통할 수 있는 기회를 늘릴 계획이 있나요?'], // 임시
+  경영철학:['경영진이 생각하는 좋은 리더의 모습은 무엇인가요?'],
+  자유질문:['회사 생활을 하며 궁금했던 점을 자유롭게 남겨주세요.'] // 임시
 };
 function openGuide(){
-  const cur = $('#topic').value;
-  const topics = S.topics.length ? S.topics : Object.keys(EXAMPLES);
-  const box = $('#gList'); box.innerHTML = '';
-  topics.forEach(t => (EXAMPLES[t] || []).forEach(q => {
-    const d = document.createElement('div'); d.className = 'ex' + (t === cur ? ' cur' : '');
-    d.style.setProperty('--c', COLORS[t] || '#fff176');
-    const i = document.createElement('i'); i.textContent = t;
-    const s = document.createElement('span'); s.textContent = q;
-    d.append(i, s); box.append(d);
-  }));
-  $('#dlgGuide').showModal();
-}
-$('#btnGuide').onclick = openGuide;
-$('#btnGuideClose').onclick = () => $('#dlgGuide').close();
-
-const run = fn => async (...a) => { try { await fn(...a); } catch(e){ alert(e.message); } };
+  const sel=$('#topic').value,box=$('#gList');box.textContent='';
+  TOPICS.forEach(t=>(EXAMPLES[t]||[]).forEach(q=>{
+    const d=document.createElement('div');d.className='ex'+(t===sel?' cur':'');
+    d.style.setProperty('--c',COLORS[t]||'#fff176');
+    const i=document.createElement('i');i.textContent=t;
+    const s=document.createElement('span');s.textContent=q;
+    d.append(i,s);box.append(d)}));
+  $('#dlgGuide').showModal()}
+$('#btnGuide').onclick=openGuide;
+$('#btnGuideClose').onclick=()=>$('#dlgGuide').close();
 
 async function load(){
-  S = await api('/api/posts');
-  const prev = $('#topic').value;
-  $('#topic').innerHTML = S.topics.map(t=>`<option>${t}</option>`).join('');
-  if (prev && S.topics.includes(prev)) $('#topic').value = prev;
-  $('#legend').innerHTML = '';
-  S.topics.forEach(t=>{
-    const b = document.createElement('button');
-    b.textContent = t; b.style.background = COLORS[t];
-    b.className = hidden.has(t) ? 'off' : '';
-    b.onclick = () => { hidden.has(t) ? hidden.delete(t) : hidden.add(t); load(); };
-    $('#legend').append(b);
-  });
-  $('#btnExport').classList.toggle('hide', !S.admin);
-  $('#btnLogout').classList.toggle('hide', !S.admin);
-  $('#btnLogin').classList.toggle('hide', S.admin);
-  const board = $('#board'); board.innerHTML = '';
-  S.posts.filter(p=>!hidden.has(p.topic)).forEach(p=>{
-    const n = document.createElement('div');
-    n.className = 'note';
-    n.style.background = COLORS[p.topic] || '#fff176';
-    n.style.transform = `rotate(${(p.id*37)%7-3}deg)`;
-    n.innerHTML = '<div><span class="tag"></span><div class="body"></div></div><div class="meta"></div>';
-    n.querySelector('.tag').textContent = '#' + p.topic;
-    n.querySelector('.body').textContent = p.content;
-    n.querySelector('.meta').textContent = p.created_at.slice(0,16) + (p.updated_at ? ' (수정됨)' : '') + (S.admin ? ` · IP ${p.ip}` : '');
-    n.onclick = () => openNote(p);
-    board.append(n);
-  });
-}
+  const r=await fetch(SB_URL+'/rest/v1/board_posts_public?select=*&order=created_at.desc&limit=1000',{headers:H()});
+  if(!r.ok)throw new Error('load');
+  const d=await r.json(),sig=JSON.stringify(d);
+  if(sig===lastSig)return;lastSig=sig;posts=d;render()}
+
+function render(){
+  $('#legend').textContent='';
+  TOPICS.forEach(t=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.background=COLORS[t];
+    b.className=hidden.has(t)?'off':'';b.onclick=()=>{hidden.has(t)?hidden.delete(t):hidden.add(t);render()};$('#legend').append(b)});
+  const a=!!adminToken;
+  $('#btnExport').classList.toggle('hide',!a);$('#btnLogout').classList.toggle('hide',!a);$('#btnLogin').classList.toggle('hide',a);
+  const board=$('#board');board.textContent='';
+  posts.filter(p=>!hidden.has(p.topic)).forEach(p=>{
+    const n=document.createElement('div');n.className='note';
+    n.style.background=COLORS[p.topic]||'#fff176';n.style.transform=`rotate(${(p.id*37)%7-3}deg)`;
+    n.innerHTML='<div><span class="tag"></span><div class="body"></div></div><div class="meta"></div>';
+    n.querySelector('.tag').textContent='#'+p.topic;
+    n.querySelector('.body').textContent=p.content;
+    n.querySelector('.meta').textContent=fmt(p.created_at)+(p.updated_at?' (수정됨)':'');
+    n.onclick=()=>openNote(p);board.append(n)})}
 
 function openNote(p){
-  cur = p;
-  $('#noteInfo').textContent = `#${p.topic} · ${p.created_at.slice(0,16)}` + (S.admin ? ` · IP ${p.ip}` : '');
-  $('#editContent').value = p.content;
-  $('#editPw').value = '';
-  $('#editPw').classList.toggle('hide', S.admin);
-  $('#dlgNote').showModal();
-}
+  cur=p;$('#noteInfo').textContent=`#${p.topic} · ${fmt(p.created_at)}`;
+  $('#editContent').value=p.content;$('#editPw').value='';
+  $('#editPw').classList.toggle('hide',!!adminToken);$('#dlgNote').showModal()}
 
-$('#post').onsubmit = run(async e => {
+$('#topic').innerHTML=TOPICS.map(t=>`<option>${t}</option>`).join('');
+$('#post').onsubmit=run(async e=>{
   e.preventDefault();
-  await api('/api/posts','POST',{topic:$('#topic').value, content:$('#content').value, password:$('#pw').value});
-  $('#content').value = ''; $('#pw').value = '';
-  await load();
-});
-$('#btnSave').onclick = run(async () => {
-  await api('/api/posts/'+cur.id,'PUT',{content:$('#editContent').value, password:$('#editPw').value});
-  $('#dlgNote').close(); await load();
-});
-$('#btnDel').onclick = run(async () => {
-  if(!confirm('정말 삭제할까요?')) return;
-  await api('/api/posts/'+cur.id,'DELETE',{password:$('#editPw').value});
-  $('#dlgNote').close(); await load();
-});
-$('#btnLogin').onclick = () => $('#dlgLogin').showModal();
-$('#btnDoLogin').onclick = run(async () => {
-  await api('/api/admin/login','POST',{id:$('#admId').value, password:$('#admPw').value});
-  $('#admPw').value = ''; $('#dlgLogin').close(); await load();
-});
-$('#btnLogout').onclick = run(async () => { await api('/api/admin/logout','POST'); await load(); });
-$('#btnExport').onclick = () => location.href = '/api/admin/export';
+  let last=0;try{last=+localStorage.getItem('pb_last')||0}catch(x){}
+  if(Date.now()-last<10000){alert('조금 천천히 올려주세요. 10초 뒤에 다시 시도해주세요.');return}
+  $('#btnPost').disabled=true;
+  try{await call('create',{topic:$('#topic').value,content:$('#content').value,password:$('#pw').value});
+    try{localStorage.setItem('pb_last',Date.now())}catch(x){}
+    $('#content').value='';$('#pw').value='';await load()}
+  finally{$('#btnPost').disabled=false}});
+$('#btnSave').onclick=run(async()=>{
+  await call('update',{id:cur.id,content:$('#editContent').value,password:$('#editPw').value});
+  $('#dlgNote').close();await load()});
+$('#btnDel').onclick=run(async()=>{
+  if(!confirm('정말 삭제할까요?'))return;
+  await call('delete',{id:cur.id,password:$('#editPw').value});
+  $('#dlgNote').close();await load()});
+$('#btnLogin').onclick=()=>$('#dlgLogin').showModal();
+$('#btnDoLogin').onclick=run(async()=>{
+  const r=await fetch(SB_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:ANON,'Content-Type':'application/json'},body:JSON.stringify({email:$('#admId').value.trim(),password:$('#admPw').value})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error('로그인 실패: 이메일/비밀번호를 확인해주세요');
+  if(!tokenOk(d.access_token))throw new Error('관리자 권한이 없는 계정이에요');
+  adminToken=d.access_token;try{sessionStorage.setItem('pb_admin',adminToken)}catch(e){}
+  $('#admPw').value='';$('#dlgLogin').close();render()});
+$('#btnLogout').onclick=dropAdmin;
+$('#btnExport').onclick=()=>{
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[['번호','주제','내용','작성일시','수정일시']].concat(posts.slice().reverse().map((p,i)=>[i+1,p.topic,p.content,fmt(p.created_at),p.updated_at?fmt(p.updated_at):'']));
+  const csv='\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='postit-questions-'+new Date().toISOString().slice(0,10).replace(/-/g,'')+'.csv';a.click();URL.revokeObjectURL(a.href)};
 
-load().then(() => {
+render();
+load().then(()=>{
   // 처음 접속했을 때 한 번만 가이드 팝업을 자동으로 띄움 (원치 않으면 이 블록을 지우세요)
-  try { if (!sessionStorage.getItem('guideSeen')) { sessionStorage.setItem('guideSeen', '1'); openGuide(); } } catch (e) {}
-}).catch(() => {
-  $('#board').innerHTML = '<div style="grid-column:1/-1;background:#fff;padding:16px;border-radius:8px;line-height:1.6">⚠️ 서버에 연결할 수 없습니다.<br>터미널에서 <b>npm start</b> 로 서버를 실행한 뒤 <b>http://localhost:3000</b> 으로 접속하세요.<br>(index.html 파일을 직접 열거나 GitHub Pages로는 동작하지 않습니다.)</div>';
-});
+  try{if(!sessionStorage.getItem('guideSeen')){sessionStorage.setItem('guideSeen','1');openGuide()}}catch(e){}
+}).catch(()=>{$('#board').innerHTML='<div class="err">⚠️ 질문을 불러오지 못했어요. 잠시 후 다시 시도해주세요.</div>'});
+setInterval(()=>{const t=document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
+  if(!document.hidden&&!t&&!$('#dlgNote').open&&!$('#dlgLogin').open&&!$('#dlgGuide').open)load().catch(()=>{})},15000);
 </script>
 </body>
 </html>
